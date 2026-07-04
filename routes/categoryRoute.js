@@ -1,3 +1,4 @@
+const route = require("express").Router();
 const {
     createCategory,
     getAllCategories,
@@ -8,7 +9,7 @@ const {
     roleCheck
 } = require("../middleware/authMiddleware");
 
-const route = require("express").Router();
+
 
 route.post("/create", authMiddleware, roleCheck(["admin"]), createCategory);
 route.get("/all", getAllCategories);

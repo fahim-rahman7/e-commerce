@@ -1,6 +1,7 @@
 const { OTPMailTemp } = require("../helpers/emailTemplates");
 const { mailSender } = require("../helpers/mailService");
-const { isValidEmail, generateOTP, generateAccessToken, generateRefreshToken, destroyFromCloudinary, uploadToCloudinary } = require("../helpers/utils");
+const { resetPasswordMailTemp } = require("../helpers/resetPassMailTemp");
+const { isValidEmail, generateOTP, generateAccessToken, generateRefreshToken, destroyFromCloudinary, uploadToCloudinary, generateResetPassToken, hashResetToken } = require("../helpers/utils");
 const userSchema = require("../models/userSchema");
 
 const signUp = async (req, res) => {
@@ -25,11 +26,13 @@ const signUp = async (req, res) => {
       otp,
       otpExpiry: Date.now() + 5 * 60 * 1000,
     });
+
     mailSender({
       email,
       subject: "Verify your OTP",
       template: OTPMailTemp(otp),
     });
+
     res
       .status(200)
       .send({ message: "Registration successfully, verify your email" });
@@ -96,6 +99,60 @@ const cookie_config = {
   secure: false, // Only sent over HTTPS
   // sameSite: 'Strict' // Only send for same-site requests
 };
+
+const forgetPass = async (req,res)=> {
+  try {
+    const {email} = req.body;
+
+    if(!email) return res.status(200).send({message: "Email is required"})
+    if (!isValidEmail(email))  return res.status(400).send({ message: "Email is not valid." });
+
+  const existingUser = await userSchema.findOne({email})
+  if(!existingUser) return res.status(400).send({ message: "Email is not found" });
+
+  const { resetToken, hashedToken } = generateResetPassToken();
+  existingUser.resetPassToken = hashedToken;
+  existingUser.resetPassTokenExpiry = Date.now() + 2 * 60 * 1000;
+  existingUser.save()
+  // send to Mail
+  const RESET_PASSWORD_LINK = `${process.env.CLIENT_URL || "http://localhost:5173"}/auth/reset-pass/${resetToken}`;
+
+  await mailSender({
+      email,
+      subject: "Reset Password Mail",
+      template: resetPasswordMailTemp(RESET_PASSWORD_LINK)
+    });
+    res.status(200).send({message: "Reset Password Link sent to your mail"})
+  } catch (error) {
+    console.log(error);
+    res.status(500).send({ message: "Internal Server Error." });
+  }
+}
+
+const resetPass = async (req,res)=> {
+  try {
+    const {newPass} = req.body;
+    const {token} = req.params;
+    if(!newPass) return res.status(401).send({message: "Password is required"})
+    if(!token) return res.status(401).send({message: "Invalid request"});
+    const genHashedToken = hashResetToken(token)
+
+    const userData = await userSchema.findOne({
+      resetPassToken: genHashedToken,
+      resetPassTokenExpiry: {$gt:Date.now()}
+    })
+    if(!userData) return res.status(401).send({message: "Invalid request"});
+    userData.password = newPass;
+    userData.resetPassToken = null;
+    userData.resetPassTokenExpiry = null
+    userData.save();
+
+    res.status(200).send({message: "Password Changed Successfully"})
+  } catch (error) {
+    console.log(error);
+    res.status(500).send({ message: "Internal Server Error." });
+  }
+}
 
 const signIn = async (req, res) => {
   const { email, password } = req.body;
@@ -193,7 +250,7 @@ const userList = async (req, res) => {
       })
       .limit(limit)
       .skip(skip);
-    const totalPage = total / limit;
+    const totalPage = Math.ceil(total / limit);
     res.status(200).send({
       users,
       pagination: {
@@ -202,10 +259,13 @@ const userList = async (req, res) => {
         page,
         totalPage,
         hasNextpage: totalPage > page,
-        hasPrevPage: totalPage < page,
+        hasPrevPage: page >1,
       },
     });
-  } catch (error) {}
+  } catch (error) {
+    console.log(error);
+    res.status(500).send({ message: "Internal Server Error." });
+  }
 };
 
-module.exports = { signUp, verifyOtp, resendOtp, signIn, getProfile , updateProfile , userList};
+module.exports = { signUp, verifyOtp, resendOtp, signIn, getProfile , updateProfile , userList, forgetPass, resetPass};

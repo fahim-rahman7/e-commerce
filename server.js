@@ -2,11 +2,11 @@ require("dotenv").config();
 const express = require("express");
 const app = express();
 const cookieParser = require('cookie-parser')
-const dns = require("dns");
+const dns = require("node:dns/promises");
 const router = require("./routes");
 
 const dbConfig = require("./configs/dbConfig");
-
+const redisClient = require("./configs/redisConfig");
 
 dns.setServers(["8.8.8.8", "8.8.4.4"]);
 

@@ -7,10 +7,19 @@ const categorySchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    slug: {
+      type: String,
+      required: true,
+      unique: true
+  },
     thumbnail: {
       type: String,
       //   required: true,
     },
+    isActive: {
+      type: Boolean,
+      default: true
+  }
   },
   { timestamps: true },
 );

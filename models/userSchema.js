@@ -35,6 +35,13 @@ const userSchema = new mongoose.Schema(
     otpExpiry: {
       type: Date,
     },
+    resetPassToken: {
+      type: String,
+      default: null,
+    },
+    resetPassTokenExpiry: {
+      type: Date,
+    },
     role: {
       type: String,
       required: true,

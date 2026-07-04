@@ -35,6 +35,20 @@ const generateRefreshToken = (user) => {
   );
 };
 
+const generateResetPassToken = () => {
+  const resetToken = crypto.randomBytes(16).toString("hex");
+  const hashedToken = crypto
+    .createHash("sha256")
+    .update(resetToken)
+    .digest("hex");
+
+  return { resetToken, hashedToken };
+};
+
+const hashResetToken = (token) => {
+  const hashedToken = crypto.createHash("sha256").update(token).digest("hex");
+  return hashedToken;
+};
 const uploadToCloudinary = async ({ mimetype, imgBuffer }) => {
   const dataUrl = `data:${mimetype};base64,${imgBuffer.toString("base64")}`;
 
@@ -53,11 +67,14 @@ const destroyFromCloudinary = (url) => {
   });
 };
 
+
 module.exports = {
   isValidEmail,
   generateOTP,
   generateAccessToken,
   generateRefreshToken,
   uploadToCloudinary,
-  destroyFromCloudinary
+  destroyFromCloudinary,
+  generateResetPassToken,
+  hashResetToken,
 };

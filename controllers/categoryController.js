@@ -1,12 +1,16 @@
 const categorySchema = require("../models/categorySchema");
 
 const createCategory = async (req, res) => {
-  const { title } = req.body;
+  const { title,slug } = req.body;
   try {
     if (!title?.trim())
       return res.status(400).send({ message: "Category title is required" });
+    if (!slug) return res.status(400).send({ message: "Slug is required" });
+    const existingCategory = await categorySchema.find({slug});
+    if (existingCategory) return res.status(400).send({ message: "Category Already Exist" });
 
-    const category = await categorySchema.create({ title });
+    
+    const category = await categorySchema.create({ title, slug });
 
     res.status(200).send({ message: "Category created" });
   } catch (error) {
