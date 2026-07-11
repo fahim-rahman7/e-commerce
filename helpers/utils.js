@@ -1,11 +1,16 @@
 const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
 const cloudinary = require("../configs/cloudinaryConfig");
+const { default: mongoose } = require("mongoose");
 
 function isValidEmail(email) {
   const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   return emailPattern.test(email);
 }
+
+const isValidId = (ids) => {
+  return ids.every(id => mongoose.Types.ObjectId.isValid(id));
+};
 
 const generateOTP = () => {
   return crypto.randomInt(1000, 10000).toString();
@@ -70,6 +75,7 @@ const destroyFromCloudinary = (url) => {
 
 module.exports = {
   isValidEmail,
+  isValidId,
   generateOTP,
   generateAccessToken,
   generateRefreshToken,
