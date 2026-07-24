@@ -3,6 +3,7 @@ const { mailSender } = require("../helpers/mailService");
 const { resetPasswordMailTemp } = require("../helpers/resetPassMailTemp");
 const { isValidEmail, generateOTP, generateAccessToken, generateRefreshToken, destroyFromCloudinary, uploadToCloudinary, generateResetPassToken, hashResetToken } = require("../helpers/utils");
 const userSchema = require("../models/userSchema");
+const redisClient = require("../configs/redisConfig");
 
 const signUp = async (req, res) => {
   const { fullName, email, password } = req.body;
@@ -18,14 +19,17 @@ const signUp = async (req, res) => {
     const existEmail = await userSchema.findOne({ email });
     if (existEmail)
       return res.status(400).send({ message: "This email already exist." });
+
     const otp = generateOTP();
+
     const user = await userSchema.create({
       fullName,
       email,
       password,
-      otp,
-      otpExpiry: Date.now() + 5 * 60 * 1000,
     });
+
+    // Store OTP in Redis for 5 mins (300 seconds)
+    await redisClient.setEx(`otp:${email}`, 300, otp.toString());
 
     mailSender({
       email,
@@ -47,13 +51,20 @@ const verifyOtp = async (req, res) => {
   const { email, otp } = req.body;
   try {
     if (!otp) return res.status(400).send({ message: "OTP Code is required" });
+
+    // Fetch OTP from Redis
+    const storedOtp = await redisClient.get(`otp:${email}`);
+    if (!storedOtp || storedOtp !== otp.toString()) {
+      return res
+        .status(400)
+        .send({ message: "Invalid or expired OTP code." });
+    }
+
     const userData = await userSchema.findOneAndUpdate(
-      { email, otp, otpExpiry: { $gt: Date.now() }, isVerified: false },
+      { email, isVerified: false },
       {
         $set: {
           isVerified: true,
-          otp: null,
-          otpExpiry: null,
         },
       },
       {
@@ -61,9 +72,11 @@ const verifyOtp = async (req, res) => {
       },
     );
     if (!userData) {
-      return res.status(400).send({ message: "Invalid Request" });
+      return res.status(400).send({ message: "User not found or already verified." });
     }
-    // res.redirect("clienturl/login")
+    // Delete OTP from Redis immediately after successful use
+    await redisClient.del(`otp:${email}`);
+
     res.status(200).send({ message: "Email verified successfully" });
   } catch (error) {
     console.log(error);
@@ -78,9 +91,10 @@ const resendOtp = async (req, res) => {
     if (!userData) return res.status(400).send({ message: "Invalid Request" });
 
     const otp = generateOTP();
-    userData.otp = otp;
-    userData.otpExpiry = Date.now() + 5 * 60 * 1000;
-    await userData.save();
+
+// Overwrite old OTP key in Redis with new 5-min expiration
+    await redisClient.setEx(`otp:${email}`, 300, otp.toString());
+
     mailSender({
       email,
       subject: "Verify your OTP",
@@ -182,12 +196,23 @@ const signIn = async (req, res) => {
 
 const getProfile = async (req, res) => {
   try {
+    const userId = req.user._id.toString();
+    const cacheKey = `user:${userId}`;
+    // 1. Check Redis Cache
+    const cachedProfile = await redisClient.get(cacheKey);
+    if (cachedProfile) {
+      return res.status(200).send(JSON.parse(cachedProfile));
+    }
+    // 2. Fetch from MongoDB on cache miss
     const profileData = await userSchema.findOne(
       { _id: req.user._id },
       { fullName: 1, email: 1, role: 1, avatar: 1, address: 1 },
     );
     if (!profileData)
       return res.status(400).send({ message: "Invalid request" });
+
+    // 3. Save to Redis Cache (Expires in 1 Hour / 3600 seconds)
+    await redisClient.setEx(cacheKey, 3600, JSON.stringify(profileData));
 
     res.status(200).send(profileData);
   } catch (error) {
@@ -219,6 +244,10 @@ const updateProfile = async (req, res) => {
       }
     }
     await userData.save();
+
+    // Invalidate profile cache so next fetch retrieves fresh data from DB
+    await redisClient.del(`user:${req.user._id.toString()}`);
+
     res.status(200).send({ message: "Profile updated successfully" });
   } catch (error) {
     console.log(error);

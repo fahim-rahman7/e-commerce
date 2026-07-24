@@ -153,6 +153,7 @@ const getProduct = async (req, res) => {
   const limit = parseInt(req.query.limit) || 10;
   const skip = limit * (page - 1);
   const category = req.query.category;
+  const search = req.query.search;
 
   try {
     totalProducts = await productSchema.countDocuments();
@@ -181,6 +182,13 @@ const getProduct = async (req, res) => {
         $match: {
           "category.slug": category,
         },
+      });
+    }
+    if (search) {
+      pipeline.push({
+        $match: {
+          title: { $regex: search, $options: "i" }
+        }
       });
     }
     const products = await productSchema.aggregate(pipeline)
