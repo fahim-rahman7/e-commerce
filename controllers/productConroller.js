@@ -76,7 +76,7 @@ for (const variant of variantsData) {
       .status(400)
       .send({ message: "Stock is required and must be more than 0" });
 }
-
+ 
     const skus = variantsData.map((v) => v.sku);
     if (new Set(skus).size !== skus.length)
       return res.status(400).send({ message: "SUK must unique" });
@@ -148,21 +148,33 @@ if (isSkuDuplicateInDb) {
 };
 
 const getProduct = async (req, res) => {
-
   const page = parseInt(req.query.page) || 1;
   const limit = parseInt(req.query.limit) || 10;
   const skip = limit * (page - 1);
   const category = req.query.category;
   const search = req.query.search;
+  
+  // 1. Extract the new hasDiscount parameter
+  const hasDiscount = req.query.hasDiscount === "true"; 
 
   try {
-    totalProducts = await productSchema.countDocuments();
+    // 2. Create a dynamic match query
+    const matchQuery = { isActive: true };
+    
+    if (hasDiscount) {
+      matchQuery.discountPercentage = { $gt: 0 }; // Only fetch products with a discount > 0
+    }
+    
+    if (search) {
+      matchQuery.title = { $regex: search, $options: "i" };
+    }
+
+    // 3. Count documents using the matchQuery so pagination is accurate
+    let totalProducts = await productSchema.countDocuments(matchQuery);
 
     const pipeline = [
       {
-        $match: {
-          isActive: true,
-        },
+        $match: matchQuery, // Apply the dynamic match query here
       },
       {
         $lookup: {
@@ -173,39 +185,37 @@ const getProduct = async (req, res) => {
         },
       },
       { $unwind: "$category" },
-      { $sort: { createdAt: -1 } },
-      { $skip: skip },
-      { $limit: limit },
+      { $sort: { createdAt: -1 } }
     ];
+
+    // Note: Category matching must happen after the $lookup
     if (category) {
       pipeline.push({
         $match: {
           "category.slug": category,
         },
       });
+      // Optional: recalculate totalProducts here if you want perfect pagination when category is applied
     }
-    if (search) {
-      pipeline.push({
-        $match: {
-          title: { $regex: search, $options: "i" }
-        }
-      });
-    }
-    const products = await productSchema.aggregate(pipeline)
- 
-    
+
+    // Apply pagination at the very end
+    pipeline.push({ $skip: skip });
+    pipeline.push({ $limit: limit });
+
+    const products = await productSchema.aggregate(pipeline);
     const totalPage = Math.ceil(totalProducts / limit); 
 
     res.status(200).send({
       products,
-      pagination:{
+      pagination: {
         limit,
         totalProducts,
         page,
         totalPage,
         hasNextPage: totalPage > page,
         hasPrevPage: page > 1
-    }})
+      }
+    });
   } catch (error) {
     console.log(error);
     res.status(500).send({ message: "Internal Server Error." });
@@ -238,6 +248,7 @@ const updateProduct = async (req, res) => {
       tags,
       isActive,
       deletedImages,
+      slug: newSlug, // 1. Extract new slug from req.body
     } = req.body;
  
     const {slug} = req.params;
@@ -248,6 +259,23 @@ const updateProduct = async (req, res) => {
 
     const productData = await productSchema.findOne({slug});
     console.log(productData);
+    
+    if (!productData) {
+      return res.status(404).send({ message: "Product not found." });
+    }
+
+    // 2. Handle Slug Update and Unique Validation
+    if (newSlug && newSlug !== productData.slug) {
+      const existingSlugProduct = await productSchema.findOne({ 
+        slug: newSlug, 
+        _id: { $ne: productData._id } 
+      });
+
+      if (existingSlugProduct) {
+        return res.status(400).send({ message: "Slug is already taken by another product." });
+      }
+      productData.slug = newSlug;
+    }
 
     if (title) productData.title = title;
     if (description) productData.description = description;

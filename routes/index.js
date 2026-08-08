@@ -1,5 +1,6 @@
 const express = require("express");
 const route = express.Router();
+
 const authRoute = require("./authRoute")
 const categoryRoute = require("./categoryRoute")
 const productRoute = require("./productRoute");
