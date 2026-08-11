@@ -9,10 +9,10 @@ const authMiddleware = (req, res, next) => {
       req.user = decoded;
       next();
     } else {
-      res.status(401).send({ message: "Unauthorized request" });
+      res.status(401).send({ message: "Please Log in to send the request" });
     }
   } catch (error) {
-    res.status(401).send({ message: "Unauthorized request" });
+    res.status(401).send({ message: "You are not logged in" });
   }
 };
 

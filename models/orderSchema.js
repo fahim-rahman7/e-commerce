@@ -25,7 +25,7 @@ const orderItems = new mongoose.Schema({
 const paymentSchema = new mongoose.Schema({
   method: {
     type: String,
-    enum: ["Stripe", "Cash"],
+    enum: ["card", "cash"],
   },
   paymentId: String,
   status: {
