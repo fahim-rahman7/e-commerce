@@ -110,8 +110,9 @@ const resendOtp = async (req, res) => {
 
 const cookie_config = {
   httpOnly: false, // Not accessible by client-side JS
-  secure: false, // Only sent over HTTPS
-  // sameSite: 'Strict' // Only send for same-site requests
+  secure: true,                    // REQUIRED for cross-domain HTTPS (Vercel <-> Render)
+  sameSite: "none",                // REQUIRED for cross-domain cookies
+  maxAge: 7 * 24 * 60 * 60 * 1000,  // 7 days
 };
 
 const forgetPass = async (req,res)=> {
