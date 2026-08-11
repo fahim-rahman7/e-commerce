@@ -298,4 +298,25 @@ const userList = async (req, res) => {
   }
 };
 
-module.exports = { signUp, verifyOtp, resendOtp, signIn, getProfile , updateProfile , userList, forgetPass, resetPass};
+const logOut = async (req, res) => {
+  try {
+    // Make sure to use the exact same cookie_config you used in signIn
+    const cookie_config = {
+      httpOnly: true,
+      secure: true, // or process.env.NODE_ENV === "production"
+      sameSite: "none", 
+    };
+
+    res
+      .status(200)
+      .clearCookie("acc_tkn", cookie_config)
+      .clearCookie("ref_tkn", cookie_config)
+      .send({ message: "Logged out successfully" });
+  } catch (error) {
+    console.log(error);
+    res.status(500).send({ message: "Internal Server Error." });
+  }
+};
+
+
+module.exports = { signUp, verifyOtp, resendOtp, signIn, getProfile , updateProfile , userList, forgetPass, resetPass, logOut};
