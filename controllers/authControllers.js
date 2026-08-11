@@ -179,7 +179,7 @@ const signIn = async (req, res) => {
       return res.status(400).send({ message: "Email is not verified" });
 
     const matchPassword = await userData.comparePassword(password);
-    if (!matchPassword)
+    if (!matchPassword) 
       return res.status(400).send({ message: "Invalid crediential" });
     const accToken = generateAccessToken(userData);
     const refToken = generateRefreshToken(userData);
