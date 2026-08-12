@@ -14,7 +14,7 @@ const transporter = nodemailer.createTransport({
 const mailSender = async ({ email, subject, template }) => {
   try {
     await transporter.sendMail({
-      from: '"E-Commerce Team" <team@ecommerce.com>',
+      from: '"E-Commerce Team" <fahimrahmandipto7@gmail.com>',
       to: email,
       subject: subject,
       html: template,
