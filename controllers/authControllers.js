@@ -10,15 +10,21 @@ const signUp = async (req, res) => {
   try {
     if (!fullName)
       return res.status(400).send({ message: "FullName is required." });
+
     if (!email) return res.status(400).send({ message: "Email is required." });
+
     if (!isValidEmail(email))
       return res.status(400).send({ message: "Email is not valid." });
+
+    const existEmail = await userSchema.findOne({ email });
+
+    if (existEmail)
+      return res.status(400).send({ message: "This email already exist." });
+    
     if (!password)
       return res.status(400).send({ message: "Password is required." });
 
-    const existEmail = await userSchema.findOne({ email });
-    if (existEmail)
-      return res.status(400).send({ message: "This email already exist." });
+
 
     const otp = generateOTP();
 
@@ -183,7 +189,7 @@ const signIn = async (req, res) => {
     // 2. Fetch user data
     const userData = await userSchema.findOne({ email }).select("+password");
     if (!userData) {
-      return res.status(400).send({ message: "Invalid credentials." });
+      return res.status(400).send({ message: "User not found" });
     }
 
     // 3. Check verification status
