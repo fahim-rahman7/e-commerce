@@ -1,29 +1,35 @@
-const nodemailer = require("nodemailer");
-
-// Create a transporter forcing IPv4 (family: 4)
-const transporter = nodemailer.createTransport({
-  host: "smtp.gmail.com",
-  port: 587,
-  secure: false, // Uses STARTTLS
-  family: 4,     // FORCES IPv4 only (fixes ENETUNREACH)
-  auth: {
-    user: "fahimrahmandipto7@gmail.com",
-    pass: process.env.GMAIL_APP_PASS,
-  },
-});
-
 const mailSender = async ({ email, subject, template }) => {
   try {
-    const info = await transporter.sendMail({
-      from: '"E-Commerce Team" <fahimrahmandipto7@gmail.com>',
-      to: email,
-      subject: subject,
-      html: template,
+    const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        accept: "application/json",
+        "api-key": process.env.BREVO_API_KEY,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        sender: {
+          name: "E-Commerce Team",
+          email: "fahimrahmandipto7@gmail.com", // Your registered Brevo email address
+        },
+        to: [{ email: email }],
+        subject: subject,
+        htmlContent: template,
+      }),
     });
-    
-    console.log("Email sent successfully:", info.messageId);
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      console.error("Brevo API Error:", data);
+      return false;
+    }
+
+    console.log("Email sent successfully! Message ID:", data.messageId);
+    return true;
   } catch (error) {
-    console.log("Error while sending mail:", error);
+    console.error("Error while sending mail:", error);
+    return false;
   }
 };
 
