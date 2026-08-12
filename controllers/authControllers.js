@@ -31,7 +31,7 @@ const signUp = async (req, res) => {
     // Store OTP in Redis for 5 mins (300 seconds)
     await redisClient.setEx(`otp:${email}`, 300, otp.toString());
 
-    mailSender({
+  await mailSender({
       email,
       subject: "Verify your OTP",
       template: OTPMailTemp(otp),
@@ -95,7 +95,7 @@ const resendOtp = async (req, res) => {
 // Overwrite old OTP key in Redis with new 5-min expiration
     await redisClient.setEx(`otp:${email}`, 300, otp.toString());
 
-    mailSender({
+  await mailSender({
       email,
       subject: "Verify your OTP",
       template: OTPMailTemp(otp),
