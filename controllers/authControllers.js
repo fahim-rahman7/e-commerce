@@ -31,7 +31,7 @@ const signUp = async (req, res) => {
     // Store OTP in Redis for 5 mins (300 seconds)
     await redisClient.setEx(`otp:${email}`, 300, otp.toString());
 
-  await  mailSender({
+    mailSender({
       email,
       subject: "Verify your OTP",
       template: OTPMailTemp(otp),
@@ -172,18 +172,35 @@ const resetPass = async (req,res)=> {
 const signIn = async (req, res) => {
   const { email, password } = req.body;
   try {
+    if (!email || !email.trim()) return res.status(400).send({ message: "Email is required." });
+
+    // 2. Validate email format BEFORE database check
+    if (!isValidEmail(email)) return res.status(400).send({ message: "Email is not valid." });
+
+    // 3. Validate password presence
+    if (!password) return res.status(400).send({ message: "Password is required." });
+
+    // 2. Fetch user data
     const userData = await userSchema.findOne({ email }).select("+password");
+    if (!userData) {
+      return res.status(400).send({ message: "Invalid credentials." });
+    }
 
-    if (!userData)
-      return res.status(400).send({ message: "Invalid crediential" });
-    if (userData.isVerified === false)
-      return res.status(400).send({ message: "Email is not verified" });
+    // 3. Check verification status
+    if (!userData.isVerified) {
+      return res.status(400).send({ message: "Email is not verified." });
+    }
 
+    // 4. Compare passwords
     const matchPassword = await userData.comparePassword(password);
-    if (!matchPassword) 
-      return res.status(400).send({ message: "Invalid crediential" });
+    if (!matchPassword) {
+      return res.status(400).send({ message: "Invalid credentials." });
+    }
+
+    // 5. Generate tokens and send cookies
     const accToken = generateAccessToken(userData);
     const refToken = generateRefreshToken(userData);
+
     res
       .status(200)
       .cookie("acc_tkn", accToken, cookie_config)
