@@ -16,12 +16,12 @@ const checkout = async (req, res)=> {
         const orderNumber = `${Date.now()}`;
         const charge = insideDhaka === "true" ? 80 : 120;
 
-        const totalPrice = cartData.items.reduce((total, current)=> {
+        const totalPrice = cartData.items.reduce((total, current)=> { 
             return total + current.subtotal;
         }, charge);
        
         const orderData = new orderSchema({
-            user: req.user._id,
+            user: req.user._id, 
             items: cartData.items,
             shippingAddress,
             insideDhaka, 
@@ -79,4 +79,25 @@ const checkout = async (req, res)=> {
     }
 }
 
-module.exports = {checkout}
+
+const getMyOrders = async (req, res) => {
+    try {
+        // Find all orders belonging to the logged-in user
+        // .sort({ createdAt: -1 }) ensures the newest orders are at the top
+        const orders = await orderSchema
+            .find({ user: req.user._id })
+            .populate('items.product', 'title thumbnail price slug') // Fetches basic product details
+            .sort({ createdAt: -1 });
+
+        return res.status(200).send({ 
+            message: "Orders fetched successfully", 
+            data: orders 
+        });
+
+    } catch (error) {
+        console.log("Error fetching orders:", error);
+        res.status(500).send({ message: "Internal Server Error" });
+    }
+};
+
+module.exports = {checkout, getMyOrders} 
