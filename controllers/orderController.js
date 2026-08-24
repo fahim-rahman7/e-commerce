@@ -1,84 +1,87 @@
 const cartSchema = require("../models/cartSchema");
 const orderSchema = require("../models/orderSchema");
-const stripe = require('stripe')(process.env.STRIVE_SEC);
+const productSchema = require("../models/productSchema");
+const { processOrder } = require("../services/orderService");
 
-const checkout = async (req, res)=> {
-    const {paymentType, cartId, shippingAddress, insideDhaka } = req.body;
-    
-    try {
-        if(!paymentType || !cartId || !shippingAddress || !insideDhaka) {
-            return res.status(400).send({message: "All Fields Are Required"});
-        }
-            
-        const cartData = await cartSchema.findOne({_id: cartId}).populate('items.product');
-        if(!cartData) return res.status(400).send({message: "Invalid Request"});
-            
-        const orderNumber = `${Date.now()}`;
-        const charge = insideDhaka === "true" ? 80 : 120;
-
-        const totalPrice = cartData.items.reduce((total, current)=> { 
-            return total + current.subtotal;
-        }, charge);
-       
-        const orderData = new orderSchema({
-            user: req.user._id, 
-            items: cartData.items,
-            shippingAddress,
-            insideDhaka, 
-            deliveryCharge: charge,
-            totalPrice,
-            payment:{
-                method: paymentType
-            },
-            orderNumber,
-        });
-
-        await orderData.save();
-
-        if(paymentType === "cash") {
-            // Optional: Clear the cart here if needed
-            return res.status(200).send({message: "Order Placed Successfully", url: "/success"}); // adjust success URL as needed
-        }
-
-        // Map cart items dynamically for Stripe
-        const stripeLineItems = cartData.items.map((item) => ({
-            price_data: {
-                currency: 'BDT',
-                product_data: {
-                    name: item.product.title || 'Product',
-                },
-                unit_amount: Math.round((item.subtotal / item.quantity) * 100), // Stripe expects cents/paisa
-            },
-            quantity: item.quantity,
-        }));
-
-        // Add Delivery Charge as a line item
-        stripeLineItems.push({
-            price_data: {
-                currency: 'BDT',
-                product_data: { name: 'Delivery Charge' },
-                unit_amount: charge * 100,
-            },
-            quantity: 1,
-        });
-
-        const session = await stripe.checkout.sessions.create({
-            mode: 'payment',
-            line_items: stripeLineItems,
-            customer_email: `${req.user.email}`,
-            success_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/success`, // Update these to your frontend routes
-            cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/cart`,
-        });
-
-        // ⚠️ NEW: Send the URL as JSON instead of res.redirect
-        res.status(200).json({ url: session.url });
-
-    } catch (error) {
-        console.log(error);
-        res.status(500).send({message: "Internal Server Error"});
+// Controller 1: Regular Cart Checkout
+const cartCheckout = async (req, res) => {
+    const { cartId, paymentType, shippingAddress, insideDhaka } = req.body;
+  
+    if (!cartId || !paymentType || !shippingAddress || insideDhaka === undefined) {
+      return res.status(400).json({ message: "All fields are required for cart checkout." });
     }
-}
-
+  
+    try {
+      const cart = await cartSchema.findById(cartId).populate("items.product");
+      if (!cart || !cart.items.length) {
+        return res.status(400).json({ message: "Cart is empty or invalid." });
+      }
+  
+      const formattedItems = cart.items.map((item) => ({
+        product: item.product._id,
+        title: item.product.title,
+        sku: item.sku || item.product.sku || `SKU-${item.product._id}`,
+        quantity: item.quantity,
+        subtotal: item.subtotal,
+      }));
+  
+      const result = await processOrder({
+        user: req.user,
+        items: formattedItems,
+        shippingAddress,
+        insideDhaka,
+        paymentType,
+      });
+  
+      // Clear backend cart after successfully staging order
+      await cartSchema.findByIdAndDelete(cartId);
+  
+      return res.status(200).json(result);
+    } catch (error) {
+      console.error("Cart Checkout Error:", error);
+      return res.status(500).json({ message: "Server error during cart checkout." });
+    }
+  };
+  
+  // Controller 2: Direct "Buy Now" Checkout
+  const directCheckout = async (req, res) => {
+    const { productId, quantity, sku, paymentType, shippingAddress, insideDhaka } = req.body;
+  
+    if (!productId || !quantity || !paymentType || !shippingAddress || insideDhaka === undefined) {
+      return res.status(400).json({ message: "All fields are required for direct checkout." });
+    }
+  
+    try {
+      const product = await productSchema.findById(productId);
+      if (!product) {
+        return res.status(404).json({ message: "Product not found." });
+      }
+  
+      const itemSubtotal = product.price * quantity;
+      const formattedItems = [
+        {
+          product: product._id,
+          title: product.title,
+          sku: sku || product.sku || `SKU-${product._id}`,
+          quantity,
+          subtotal: itemSubtotal,
+        },
+      ];
+  
+      const result = await processOrder({
+        user: req.user,
+        items: formattedItems,
+        shippingAddress,
+        insideDhaka,
+        paymentType,
+      });
+  
+      return res.status(200).json(result);
+    } catch (error) {
+      console.error("Direct Checkout Error:", error);
+      return res.status(500).json({ message: "Server error during direct checkout." });
+    }
+  };
 
 const getMyOrders = async (req, res) => {
     try {
@@ -100,4 +103,4 @@ const getMyOrders = async (req, res) => {
     }
 };
 
-module.exports = {checkout, getMyOrders}  
+module.exports = {cartCheckout,directCheckout, getMyOrders}  
