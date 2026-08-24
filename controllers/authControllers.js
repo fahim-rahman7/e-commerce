@@ -179,31 +179,23 @@ const signIn = async (req, res) => {
   const { email, password } = req.body;
   try {
     if (!email || !email.trim()) return res.status(400).send({ message: "Email is required." });
-
-    // 2. Validate email format BEFORE database check
     if (!isValidEmail(email)) return res.status(400).send({ message: "Email is not valid." });
-
-    // 3. Validate password presence
     if (!password) return res.status(400).send({ message: "Password is required." });
 
-    // 2. Fetch user data
     const userData = await userSchema.findOne({ email }).select("+password");
     if (!userData) {
       return res.status(400).send({ message: "User not found" });
     }
 
-    // 3. Check verification status
     if (!userData.isVerified) {
       return res.status(400).send({ message: "Email is not verified." });
     }
 
-    // 4. Compare passwords
     const matchPassword = await userData.comparePassword(password);
     if (!matchPassword) {
       return res.status(400).send({ message: "Invalid credentials." });
     }
 
-    // 5. Generate tokens and send cookies
     const accToken = generateAccessToken(userData);
     const refToken = generateRefreshToken(userData);
 
@@ -211,7 +203,11 @@ const signIn = async (req, res) => {
       .status(200)
       .cookie("acc_tkn", accToken, cookie_config)
       .cookie("ref_tkn", refToken, cookie_config)
-      .send({ message: "Login Successfully" });
+      .send({ 
+        message: "Login Successfully", 
+        accToken, // Sent to client for mobile/Safari compatibility
+        refToken 
+      });
   } catch (error) {
     console.log(error);
     res.status(500).send({ message: "Internal Server Error." });

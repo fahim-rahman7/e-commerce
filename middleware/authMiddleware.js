@@ -2,9 +2,21 @@ const jwt = require("jsonwebtoken");
 
 const authMiddleware = (req, res, next) => {
   try {
-    const { acc_tkn } = req.cookies;
+    // 1. Try to get token from cookies
+    let token = req.cookies?.acc_tkn;
 
-    const decoded = jwt.verify(acc_tkn, process.env.JWT_SEC);
+    // 2. Fallback to Authorization header if cookie is blocked (Mobile/iOS Safari)
+    if (!token && req.headers.authorization && req.headers.authorization.startsWith("Bearer ")) {
+      token = req.headers.authorization.split(" ")[1];
+    }
+
+    // 3. Reject if no token is found in either place
+    if (!token) {
+      return res.status(401).send({ message: "You are not logged in" });
+    }
+
+    // 4. Verify token
+    const decoded = jwt.verify(token, process.env.JWT_SEC);
     if (decoded) {
       req.user = decoded;
       next();
@@ -15,7 +27,6 @@ const authMiddleware = (req, res, next) => {
     res.status(401).send({ message: "You are not logged in" });
   }
 };
-
 
 const roleCheck = (roles) => {
   return (req, res, next) => {
