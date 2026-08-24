@@ -100,4 +100,4 @@ const getMyOrders = async (req, res) => {
     }
 };
 
-module.exports = {checkout, getMyOrders} 
+module.exports = {checkout, getMyOrders}  

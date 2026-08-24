@@ -151,31 +151,42 @@ const getProduct = async (req, res) => {
   const page = parseInt(req.query.page) || 1;
   const limit = parseInt(req.query.limit) || 10;
   const skip = limit * (page - 1);
-  const category = req.query.category;
+  const categorySlug = req.query.category; // Category arrives as a slug
   const search = req.query.search;
   
-  // 1. Extract the new hasDiscount parameter
   const hasDiscount = req.query.hasDiscount === "true"; 
 
   try {
-    // 2. Create a dynamic match query
     const matchQuery = { isActive: true };
     
     if (hasDiscount) {
-      matchQuery.discountPercentage = { $gt: 0 }; // Only fetch products with a discount > 0
+      matchQuery.discountPercentage = { $gt: 0 }; 
     }
     
     if (search) {
       matchQuery.title = { $regex: search, $options: "i" };
     }
 
-    // 3. Count documents using the matchQuery so pagination is accurate
+    // 1. CRITICAL FIX: Resolve category slug to ID before counting
+    if (categorySlug) {
+      const categoryDoc = await categorySchema.findOne({ slug: categorySlug });
+      if (categoryDoc) {
+        // Add the resolved Category ObjectId to the match query
+        matchQuery.category = categoryDoc._id; 
+      } else {
+        // If category doesn't exist, return empty pagination state immediately
+        return res.status(200).send({
+          products: [],
+          pagination: { limit, totalProducts: 0, page, totalPage: 0, hasNextPage: false, hasPrevPage: false }
+        });
+      }
+    }
+
+    // 2. Count documents using the precise matchQuery (now includes category filter)
     let totalProducts = await productSchema.countDocuments(matchQuery);
 
     const pipeline = [
-      {
-        $match: matchQuery, // Apply the dynamic match query here
-      },
+      { $match: matchQuery }, // Apply exact match query
       {
         $lookup: {
           from: "categories",
@@ -185,22 +196,10 @@ const getProduct = async (req, res) => {
         },
       },
       { $unwind: "$category" },
-      { $sort: { createdAt: -1 } }
+      { $sort: { createdAt: -1 } },
+      { $skip: skip },
+      { $limit: limit }
     ];
-
-    // Note: Category matching must happen after the $lookup
-    if (category) {
-      pipeline.push({
-        $match: {
-          "category.slug": category,
-        },
-      });
-      // Optional: recalculate totalProducts here if you want perfect pagination when category is applied
-    }
-
-    // Apply pagination at the very end
-    pipeline.push({ $skip: skip });
-    pipeline.push({ $limit: limit });
 
     const products = await productSchema.aggregate(pipeline);
     const totalPage = Math.ceil(totalProducts / limit); 
