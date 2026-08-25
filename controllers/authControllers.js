@@ -226,7 +226,7 @@ const getProfile = async (req, res) => {
     // 2. Fetch from MongoDB on cache miss
     const profileData = await userSchema.findOne(
       { _id: req.user._id },
-      { fullName: 1, email: 1, role: 1, avatar: 1, address: 1 },
+      { fullName: 1, email: 1, role: 1, avatar: 1, address: 1, phone: 1 },
     );
     if (!profileData)
       return res.status(400).send({ message: "Invalid request" });
@@ -242,7 +242,7 @@ const getProfile = async (req, res) => {
 };
 
 const updateProfile = async (req, res) => {
-  const { fullName, address } = req.body;
+  const { fullName, address, phone } = req.body;
   const avatar = req.file;
   console.log(avatar);
   try {
@@ -251,6 +251,7 @@ const updateProfile = async (req, res) => {
       return res.status(400).send({ message: "Something went wrong" });
     if (fullName && fullName.trim()) userData.fullName = fullName;
     if (address && address.trim()) userData.address = address;
+    if (phone && phone.trim()) userData.phone = phone;
     if (avatar) {
       try {
         const avatarUrl = await uploadToCloudinary({

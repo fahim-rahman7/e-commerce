@@ -16,6 +16,10 @@ const userSchema = new mongoose.Schema(
       required: true,
       select: false,
     },
+    phone: {
+      type: Number,
+      default: "",
+    },
     avatar: {
       type: String,
       default: "",

@@ -1,8 +1,7 @@
-// services/orderService.js
 const orderSchema = require("../models/orderSchema");
 const Stripe = require("stripe");
 
-const processOrder = async ({ user, items, shippingAddress, insideDhaka, paymentType }) => {
+const processOrder = async ({ user, items, shippingAddress, phone, insideDhaka, paymentType }) => {
   const isDhaka = String(insideDhaka) === "true";
   const deliveryCharge = isDhaka ? 80 : 120;
 
@@ -14,6 +13,7 @@ const processOrder = async ({ user, items, shippingAddress, insideDhaka, payment
     user: user._id,
     items,
     shippingAddress,
+    phone, // Added phone field here
     insideDhaka: isDhaka,
     deliveryCharge,
     totalPrice,
