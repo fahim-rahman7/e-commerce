@@ -166,7 +166,7 @@ const resetPass = async (req,res)=> {
     userData.password = newPass;
     userData.resetPassToken = null;
     userData.resetPassTokenExpiry = null
-    userData.save();
+    await userData.save();
 
     res.status(200).send({message: "Password Changed Successfully"})
   } catch (error) {
