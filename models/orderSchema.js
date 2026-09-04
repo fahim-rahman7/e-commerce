@@ -31,7 +31,7 @@ const paymentSchema = new mongoose.Schema({
   status: {
     type: String,
     enum: ["pending", "paid", "failed"],
-    default: "pending",
+    default: "pending", 
   },
   paidAt: Date,
 });

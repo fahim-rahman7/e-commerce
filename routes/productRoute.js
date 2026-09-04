@@ -1,25 +1,8 @@
-const { Router } = require("express");
-const { createProduct, getProduct, getProductDetails, updateProduct } = require("../controllers/productConroller");
-const { authMiddleware, roleCheck } = require("../middleware/authMiddleware");
-const { handleUploadFields } = require("../middleware/multerMiddleware");
-const route = Router();
+const route = require("express").Router();
+const { getProducts, getProductDetails } = require("../controllers/productConroller");
 
-route.post(
-  "/create",
-  authMiddleware,
-  roleCheck(["admin", "moderator"]),
-  handleUploadFields([{ name: 'thumbnail', maxCount: 1 }, { name: 'images', maxCount: 4 }]),
-  createProduct,
-);
-
-route.get("/allProduct", getProduct)
-route.get("/:slug", getProductDetails)
-route.put(
-  "/update/:slug",
-  authMiddleware,
-  roleCheck(["admin", "moderator"]), 
-  handleUploadFields([{ name: 'thumbnail', maxCount: 1 }, { name: 'images', maxCount: 4 }]), 
-  updateProduct
-);
+// Public Product Routes
+route.get("/allProduct", getProducts);
+route.get("/:slug", getProductDetails);
 
 module.exports = route;

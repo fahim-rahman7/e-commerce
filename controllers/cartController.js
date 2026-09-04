@@ -154,4 +154,4 @@ const removeFromCart = async (req, res) => {
         res.status(500).send({ message: "Internal Server Error" });
     }
 };
-module.exports = { addToCart, getCart, updateCart, removeFromCart };
+module.exports = { addToCart, getCart, updateCart, removeFromCart }; 

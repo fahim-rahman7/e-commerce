@@ -134,7 +134,7 @@ const forgetPass = async (req,res)=> {
   const { resetToken, hashedToken } = generateResetPassToken();
   existingUser.resetPassToken = hashedToken;
   existingUser.resetPassTokenExpiry = Date.now() + 2 * 60 * 1000;
-  existingUser.save()
+  await existingUser.save()
   // send to Mail
   const RESET_PASSWORD_LINK = `${process.env.CLIENT_URL || "http://localhost:5173"}/auth/reset-pass/${resetToken}`;
 
@@ -199,14 +199,24 @@ const signIn = async (req, res) => {
     const accToken = generateAccessToken(userData);
     const refToken = generateRefreshToken(userData);
 
+    // Extract safe user object (excluding password)
+    const user = {
+      _id: userData._id,
+      fullName: userData.fullName,
+      email: userData.email,
+      role: userData.role,
+      avatar: userData.avatar,
+    };
+
     res
       .status(200)
       .cookie("acc_tkn", accToken, cookie_config)
       .cookie("ref_tkn", refToken, cookie_config)
       .send({ 
         message: "Login Successfully", 
-        accToken, // Sent to client for mobile/Safari compatibility
-        refToken 
+        accToken, 
+        refToken,
+        user // 👈 Added user object here
       });
   } catch (error) {
     console.log(error);
@@ -276,47 +286,6 @@ const updateProfile = async (req, res) => {
   }
 };
 
-const userList = async (req, res) => {
-  const { verified } = req.query || "";
-  const { limit } = req.query || 10;
-  const { page } = req.query || 1;
-  const skip = limit * (page - 1);
-  const filterQueries = {};
-
-  if (verified && verified.toLowerCase() != "all") {
-    filterQueries.isVerified = verified === "true";
-  }
-
-  try {
-    const total = await userSchema.countDocuments();
-
-    const users = await userSchema
-      .find(filterQueries, {
-        fullName: 1,
-        email: 1,
-        role: 1,
-        avatar: 1,
-        isVerified: 1,
-      })
-      .limit(limit)
-      .skip(skip);
-    const totalPage = Math.ceil(total / limit);
-    res.status(200).send({
-      users,
-      pagination: {
-        limit,
-        total,
-        page,
-        totalPage,
-        hasNextpage: totalPage > page,
-        hasPrevPage: page >1,
-      },
-    });
-  } catch (error) {
-    console.log(error);
-    res.status(500).send({ message: "Internal Server Error." });
-  }
-};
 
 const logOut = async (req, res) => {
   try {
@@ -339,4 +308,4 @@ const logOut = async (req, res) => {
 };
 
 
-module.exports = { signUp, verifyOtp, resendOtp, signIn, getProfile , updateProfile , userList, forgetPass, resetPass, logOut};
+module.exports = { signUp, verifyOtp, resendOtp, signIn, getProfile , updateProfile , forgetPass, resetPass, logOut};
