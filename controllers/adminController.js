@@ -5,6 +5,7 @@ const orderSchema = require("../models/orderSchema");
 const redisClient = require("../configs/redisConfig");
 const { uploadToCloudinary, destroyFromCloudinary } = require("../helpers/utils");
 const cartSchema = require("../models/cartSchema");
+const { clearProductCache, clearCategoryCache } = require("../helpers/redisHelper");
 
 // ================= 1. DASHBOARD ANALYTICS (PRODUCTION GRADE) =================
 const getDashboardStats = async (req, res) => {
@@ -189,6 +190,8 @@ const createCategory = async (req, res) => {
       thumbnail: thumbnailUrl,
       isActive: isActive !== undefined ? (isActive === "true" || isActive === true) : true,
     });
+    // Invalidate Category Cache
+    await clearCategoryCache();
 
     res.status(201).send({ message: "Category created successfully.", category });
   } catch (error) {
@@ -227,6 +230,10 @@ const updateCategory = async (req, res) => {
     }
 
     await categoryData.save();
+    
+    // Invalidate Category Cache
+    await clearCategoryCache();
+
     res.status(200).send({ message: "Category updated successfully.", categoryData });
   } catch (error) {
     res.status(500).send({ message: error.message });
@@ -241,6 +248,9 @@ const deleteCategory = async (req, res) => {
 
     if (categoryData.thumbnail) destroyFromCloudinary(categoryData.thumbnail);
     await categorySchema.findByIdAndDelete(id);
+
+  // Invalidate Category Cache
+    await clearCategoryCache();
 
     res.status(200).send({ message: "Category deleted successfully." });
   } catch (error) {
@@ -309,7 +319,7 @@ const createProduct = async (req, res) => {
     });
 
     try {
-      await redisClient.del("products:all");
+      await clearProductCache(); // Invalidates all list caches
     } catch (err) {
       console.error("Redis Error:", err);
     }
@@ -317,7 +327,7 @@ const createProduct = async (req, res) => {
     res.status(200).send({ message: "Product created successfully", productData });
   } catch (error) {
     res.status(500).send({ message: error.message });
-  }
+  } 
 };
 
 const updateProduct = async (req, res) => {
@@ -389,7 +399,7 @@ const updateProduct = async (req, res) => {
     // 7. Update thumbnail ONLY if a new file was uploaded
     if (thumbnail && Array.isArray(thumbnail) && thumbnail.length > 0) {
       if (productData.thumbnail) {
-        await destroyFromCloudinary(productData.thumbnail);
+          destroyFromCloudinary(productData.thumbnail);
       }
       productData.thumbnail = await uploadToCloudinary({
         mimetype: thumbnail[0].mimetype,
@@ -421,6 +431,9 @@ const updateProduct = async (req, res) => {
     }
 
     await productData.save();
+
+    await clearProductCache(productData.slug); // Invalidates list caches and product detail cache
+    
     res.status(200).send({ message: "Product updated successfully", productData });
   } catch (error) {
     console.error("Update product error:", error);
@@ -442,7 +455,7 @@ const deleteProduct = async (req, res) => {
     await productSchema.findByIdAndDelete(id);
 
     try {
-      await redisClient.del("products:all");
+      await clearProductCache(product.slug); // Invalidates list caches and product detail cache
     } catch (err) {
       console.error("Redis Error:", err);
     }

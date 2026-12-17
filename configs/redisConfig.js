@@ -1,7 +1,7 @@
 const redis = require("redis");
 
 const client = redis.createClient({
-  url: process.env.REDIS_URL,
+  url: process.env.REDIS_URL || "redis://127.0.0.1:6379",
 });
 
 client.on("error", (err) => {
@@ -11,10 +11,10 @@ client.on("error", (err) => {
 (async () => {
   try {
     await client.connect();
-    console.log("Redis Connected");
+    console.log("Redis Connected Successfully");
   } catch (error) {
-    console.log(error);
+    console.log("Redis Connection Failed:", error);
   }
 })();
 
-module.exports = client;
+module.exports = client; 

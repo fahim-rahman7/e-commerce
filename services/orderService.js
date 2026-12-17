@@ -10,7 +10,7 @@ const processOrder = async ({ user, items, shippingAddress, phone, insideDhaka, 
   const orderNumber = `${Date.now()}`;
 
   const order = new orderSchema({
-    user: user._id,
+    user: user._id, 
     items,
     shippingAddress,
     phone, // Added phone field here

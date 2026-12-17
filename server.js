@@ -10,7 +10,7 @@ const router = require("./routes");
 const dbConfig = require("./configs/dbConfig");
 const redisClient = require("./configs/redisConfig");
 
-dns.setServers(["8.8.8.8", "8.8.4.4"]);
+dns.setServers(["8.8.8.8", "8.8.4.4"]); 
 
 dbConfig(); 
 
